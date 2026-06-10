@@ -16,6 +16,12 @@ const LLM_MODEL = process.env.LLM_MODEL || "gemini-3.5-flash";
 const ADMIN_KEY = process.env.ADMIN_KEY || "";
 const COMMIT_SHA = process.env.COMMIT_SHA || null;
 const GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta";
+// Fallback de LLM: si Gemini agota su cuota (free tier 429), caemos a DeepSeek
+// (OpenAI-compatible, barato) para que el demo no se caiga. Mismo patrón que
+// upside-core (multi-provider).
+const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY || "";
+const DEEPSEEK_URL = "https://api.deepseek.com/v1/chat/completions";
+const DEEPSEEK_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-chat";
 const LEAD_WEBHOOK_URL = process.env.LEAD_WEBHOOK_URL || ""; // relay opcional n8n/Telegram
 const MAX_AGENTS = Number(process.env.MAX_AGENTS || 5000);
 const MAX_LEADS = Number(process.env.MAX_LEADS || 20000);
@@ -261,10 +267,12 @@ async function callGemini(systemPrompt, messages) {
         headers: { "X-goog-api-key": GEMINI_KEY, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (res.status === 429 && attempt === 0) {
+      if (res.status === 429) {
+        // Cuota agotada: no tiene sentido reintentar Gemini, dejamos que el
+        // caller caiga a DeepSeek de inmediato.
         clearTimeout(t);
-        await new Promise((r) => setTimeout(r, 1500));
-        continue;
+        console.warn("Gemini 429 (cuota) — fallback a DeepSeek");
+        return null;
       }
       if (!res.ok) {
         const errText = await res.text().catch(() => "");
@@ -289,6 +297,45 @@ async function callGemini(systemPrompt, messages) {
   return null;
 }
 
+async function callDeepSeek(systemPrompt, messages) {
+  if (!DEEPSEEK_KEY) return null;
+  const msgs = [
+    { role: "system", content: systemPrompt },
+    ...messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content })),
+  ];
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const res = await fetch(DEEPSEEK_URL, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${DEEPSEEK_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: DEEPSEEK_MODEL, messages: msgs, temperature: 0.4, max_tokens: 500 }),
+    });
+    clearTimeout(t);
+    if (!res.ok) {
+      console.error(`DeepSeek ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+      return null;
+    }
+    const data = await res.json();
+    // DeepSeek a veces usa **negritas** de markdown; el front renderiza con
+    // textContent, así que las quitamos para que no salgan literales.
+    const txt = (data?.choices?.[0]?.message?.content || "").replace(/\*\*/g, "").trim();
+    return txt || null;
+  } catch (e) {
+    clearTimeout(t);
+    console.error("DeepSeek call failed:", e.message);
+    return null;
+  }
+}
+
+// Gemini primero (calidad/costo), DeepSeek como red de seguridad ante cuota.
+async function generateReply(systemPrompt, messages) {
+  const g = await callGemini(systemPrompt, messages);
+  if (g) return g;
+  return await callDeepSeek(systemPrompt, messages);
+}
+
 // ── App ─────────────────────────────────────────────────────────────────
 const app = express();
 app.set("trust proxy", 1);
@@ -303,7 +350,13 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "10m" }));
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, commit: COMMIT_SHA, agents: Object.keys(db.agents).length, model: LLM_MODEL });
+  res.json({
+    ok: true,
+    commit: COMMIT_SHA,
+    agents: Object.keys(db.agents).length,
+    model: LLM_MODEL,
+    providers: { gemini: !!GEMINI_KEY, deepseek: !!DEEPSEEK_KEY },
+  });
 });
 
 // Crear agente (la parte "plataforma": cualquiera crea el suyo)
@@ -370,7 +423,7 @@ app.post("/api/chat", async (req, res) => {
     }
     const a = getAgent(req.params.slug || req.body?.slug);
     if (!a) return res.status(404).json({ error: "No existe ese agente." });
-    if (!GEMINI_KEY) return res.status(503).json({ error: "El modelo no está configurado todavía." });
+    if (!GEMINI_KEY && !DEEPSEEK_KEY) return res.status(503).json({ error: "El modelo no está configurado todavía." });
     // Cap global DESPUÉS de validar agente + key, para que requests basura
     // (slug inexistente) no quemen el presupuesto diario del demo.
     if (chatCapReached()) {
@@ -388,7 +441,7 @@ app.post("/api/chat", async (req, res) => {
       return res.status(400).json({ error: "Manda al menos un mensaje." });
     }
 
-    const rawReply = await callGemini(buildSystemPrompt(a), messages);
+    const rawReply = await generateReply(buildSystemPrompt(a), messages);
     if (!rawReply) return res.status(502).json({ error: "El agente se trabó. Intenta de nuevo." });
     const grounded = enforceGrounding(rawReply, a);
     if (grounded === null) console.warn(`grounding gate fired for ${a.slug}`);
