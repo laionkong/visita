@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visita — agentes AI inmobiliarios que responden en un minuto</title>
+  <meta name="description" content="Visita es la plataforma de agentes AI inmobiliarios de UPSIDE. Crea el empleado digital de tu inmobiliaria gratis, pruébalo en vivo y conéctalo a tu WhatsApp: califica leads, agenda visitas y nunca inventa precios." />
+  <meta property="og:title" content="Visita — agentes AI inmobiliarios" />
+  <meta property="og:description" content="Tu inmobiliaria responde en un minuto, aunque estés enseñando una casa. Crea tu agente gratis y pruébalo en vivo." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,900;1,400;1,900&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230C0C12'/><text x='50' y='72' font-size='64' font-family='Georgia' font-weight='900' fill='%23BFEA2E' text-anchor='middle'>V</text></svg>" />
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div>
+        <a class="wordmark" href="/">Visita<sup>*</sup></a>
+        <span class="byline"> &nbsp;por UPSIDE</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#demo">Demo en vivo</a>
+        <a href="#crear">Crea tu agente</a>
+        <a href="#precios">Precios</a>
+        <a href="https://github.com/laionkong/visita" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="wrap">
+      <div class="kicker"><b>Plataforma de agentes AI inmobiliarios</b> · México · WhatsApp-first</div>
+      <h1>Tu inmobiliaria responde en <em>un minuto</em>. Aunque estés enseñando una casa.</h1>
+      <p class="sub">Visita te da un empleado digital que atiende a tus prospectos, califica qué buscan, propone la propiedad correcta de <b>tu</b> inventario y agenda la visita. Sin inventar precios, sin dejar leads en visto. Créalo gratis aquí abajo en dos minutos.</p>
+      <div class="cta-row">
+        <a class="btn lime" href="#crear">Crea tu agente gratis</a>
+        <a class="btn ghost" href="#demo">Pruébalo en vivo</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats wrap">
+    <div class="stat">
+      <div class="num">15.3<span> hrs</span></div>
+      <div class="label">tarda en promedio una inmobiliaria en contestar un lead nuevo. <span class="ref">(WAV Group)</span></div>
+    </div>
+    <div class="stat">
+      <div class="num">48<span>%</span></div>
+      <div class="label">de las consultas de compradores nunca reciben respuesta. <span class="ref">(WAV Group)</span></div>
+    </div>
+    <div class="stat">
+      <div class="num">21<span>x</span></div>
+      <div class="label">más probabilidad de calificar un lead si contestas en 5 minutos en vez de 30. <span class="ref">(MIT / InsideSales)</span></div>
+    </div>
+  </div>
+
+  <section id="demo">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">(01)</span><h2>Demo en vivo</h2></div>
+      <p class="sec-sub">Este es el agente de <b>Casa Valle</b>, inmobiliaria real en Atizapán, Estado de México — el primer agente que vive en Visita. El inventario es real. Pregúntale lo que le preguntarías a un asesor.</p>
+      <div class="demo-grid" style="margin-top: 28px">
+        <div class="chat-box" id="demo-chat" data-slug="casa-valle">
+          <div class="chat-head">
+            <div><span class="dot"></span><b>Casa Valle</b> · agente digital</div>
+            <span class="tag">demo en vivo</span>
+          </div>
+          <div class="chat-log"></div>
+          <div class="chips">
+            <button class="chip">¿Qué tienen en renta en Zona Esmeralda?</button>
+            <button class="chip">Busco oficina para mi empresa</button>
+            <button class="chip">¿Cuánto cuesta el terreno?</button>
+          </div>
+          <form class="chat-input">
+            <input type="text" maxlength="600" placeholder="Escríbele como en WhatsApp…" autocomplete="off" />
+            <button type="submit">Enviar</button>
+          </form>
+        </div>
+        <div class="demo-side">
+          <h3>Lo que está pasando aquí</h3>
+          <p>El agente solo conoce el inventario que la inmobiliaria cargó. Si le preguntas algo que no está en su información, lo dice con honestidad en lugar de inventarlo. Esa regla viene de 18 meses operando agentes inmobiliarios reales por WhatsApp.</p>
+          <ul class="inv-list" id="demo-inventory"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="crear">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">(02)</span><h2>Crea tu agente</h2></div>
+      <p class="sec-sub">Carga tu inmobiliaria y 1 a 6 propiedades. En segundos tienes tu propio agente con link compartible para probarlo tú, tu equipo o tus clientes. Gratis, sin registro.</p>
+      <form class="form-card" id="create-form" style="margin-top: 28px">
+        <div class="field">
+          <label for="f-name">Nombre de tu inmobiliaria *</label>
+          <input id="f-name" type="text" maxlength="60" placeholder="Inmobiliaria Horizonte" required />
+        </div>
+        <div class="field">
+          <label for="f-contact">Tu WhatsApp o correo (opcional, para ayudarte a conectarlo)</label>
+          <input id="f-contact" type="text" maxlength="120" placeholder="55 1234 5678" />
+        </div>
+        <div id="props"></div>
+        <button type="button" class="btn ghost" id="add-prop" style="margin-bottom: 18px">+ Agregar otra propiedad</button>
+        <div>
+          <button type="submit" class="btn lime" id="create-btn">Crear mi agente</button>
+        </div>
+        <div class="error-note" id="create-error"></div>
+        <p class="muted-note">Tu agente queda en un link público tipo <i>visita…/a/tu-inmobiliaria</i>. No publiques datos que no quieras compartir. Tu contacto nunca se muestra.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="como">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">(03)</span><h2>Cómo funciona</h2></div>
+      <div class="steps" style="margin-top: 12px">
+        <div class="step">
+          <div class="n">i.</div>
+          <h3>Créalo gratis aquí</h3>
+          <p>Cargas tu inventario y obtienes tu agente con link compartible. Pruébalo con las preguntas difíciles de tus clientes reales.</p>
+        </div>
+        <div class="step">
+          <div class="n">ii.</div>
+          <h3>Lo certificamos</h3>
+          <p>Antes de encenderlo con clientes reales, tu agente pasa un gate de QA: escenarios sintéticos multi-turno (prospectos difíciles, regateos, preguntas trampa) y solo se enciende si pasa. Es el mismo sistema con el que operamos agentes en producción.</p>
+        </div>
+        <div class="step">
+          <div class="n">iii.</div>
+          <h3>Lo conectamos a tu WhatsApp</h3>
+          <p>API oficial de WhatsApp, agenda conectada a tu calendario, escalación a humano cuando hace falta y reporte semanal de leads y visitas. Nosotros lo operamos, tú vendes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="precios">
+    <div class="wrap">
+      <div class="sec-head"><span class="sec-num">(04)</span><h2>Precios de lanzamiento</h2></div>
+      <p class="sec-sub">Crear y probar tu agente aquí es gratis. Conectarlo a tu WhatsApp, operado y certificado, es el servicio.</p>
+      <div class="price-grid" style="margin-top: 28px">
+        <div class="price-card">
+          <span class="badge">3 lugares — piloto fundador</span>
+          <div class="plan">Piloto fundador</div>
+          <div class="amount">$3,900 <small>MXN/mes</small></div>
+          <div class="setup">+ $7,500 MXN de setup · contrato trimestral</div>
+          <ul>
+            <li>Agente en tu WhatsApp (API oficial de Meta)</li>
+            <li>Hasta 10 propiedades con ficha profunda</li>
+            <li>Agendado de visitas contra tu calendario</li>
+            <li>Certificación QA antes de encender</li>
+            <li>Escalación a humano + reporte semanal</li>
+          </ul>
+          <a class="btn" href="https://wa.me/5215562144415?text=Hola%20Leon%2C%20quiero%20uno%20de%20los%203%20lugares%20del%20piloto%20fundador%20de%20Visita" target="_blank" rel="noopener">Quiero un lugar</a>
+        </div>
+        <div class="price-card feature">
+          <div class="plan">Plan completo</div>
+          <div class="amount">$8,500 <small>MXN/mes</small></div>
+          <div class="setup">+ $15,000 MXN de setup · contrato trimestral</div>
+          <ul>
+            <li>Todo lo del piloto</li>
+            <li>Hasta 25 propiedades</li>
+            <li>Atribución: qué campaña generó cada visita</li>
+            <li>Re-contacto automático de leads fríos</li>
+            <li>Soporte prioritario por WhatsApp</li>
+          </ul>
+          <a class="btn lime" href="https://wa.me/5215562144415?text=Hola%20Leon%2C%20me%20interesa%20el%20plan%20completo%20de%20Visita" target="_blank" rel="noopener">Hablar con nosotros</a>
+        </div>
+      </div>
+      <p class="muted-note" style="margin-top: 18px">¿Prefieres que te busquemos? <a href="#" id="open-lead">Déjanos tu contacto</a>.</p>
+      <div class="lead-form" id="platform-lead" style="display: none; max-width: 560px">
+        <h4>Te contactamos hoy mismo</h4>
+        <div class="row">
+          <input type="text" id="pl-name" maxlength="80" placeholder="Tu nombre / inmobiliaria" />
+          <input type="text" id="pl-contact" maxlength="120" placeholder="WhatsApp o correo" />
+        </div>
+        <button class="btn" id="pl-send">Enviar</button>
+        <div class="ok-note" id="pl-ok"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <h5>Visita, por UPSIDE</h5>
+          <p>Plataforma de agentes AI inmobiliarios construida en México sobre la operación real de Casa Valle (Atizapán, Edo. de México). El agente de demo usa inventario real; los agentes que tú creas usan solo la información que tú cargas.</p>
+        </div>
+        <div>
+          <h5>Fuentes</h5>
+          <p><a href="https://www.wavgroup.com/2014/01/13/agent-responsiveness-study-reveals-critical-flaws-in-real-estate-lead-response/" target="_blank" rel="noopener">WAV Group — Agent Responsiveness Study</a><br />
+          <a href="https://hbr.org/2011/03/the-short-life-of-online-sales-leads" target="_blank" rel="noopener">HBR / InsideSales — Lead Response</a></p>
+        </div>
+        <div>
+          <h5>Contacto</h5>
+          <p><a href="https://wa.me/5215562144415" target="_blank" rel="noopener">WhatsApp</a><br />
+          <a href="mailto:laionkong@gmail.com">laionkong@gmail.com</a><br />
+          <a href="https://github.com/laionkong/visita" target="_blank" rel="noopener">Código en GitHub</a></p>
+        </div>
+      </div>
+      <div class="legal">Los agentes creados en el demo son de demostración: verifica siempre la información con la inmobiliaria. © 2026 UPSIDE.</div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agente digital — Visita</title>
+  <meta name="description" content="Agente AI inmobiliario creado en Visita, la plataforma de agentes inmobiliarios de UPSIDE." />
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,900;1,400;1,900&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%230C0C12'/><text x='50' y='72' font-size='64' font-family='Georgia' font-weight='900' fill='%23BFEA2E' text-anchor='middle'>V</text></svg>" />
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <div>
+        <a class="wordmark" href="/">Visita<sup>*</sup></a>
+        <span class="byline"> &nbsp;por UPSIDE</span>
+      </div>
+      <nav class="nav-links">
+        <a href="/#crear">Crea el tuyo</a>
+        <a href="/#precios">Conéctalo a WhatsApp</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap agent-hero">
+    <div class="kicker">Agente digital en Visita</div>
+    <div class="agency" id="agency-name">Cargando…</div>
+    <div class="share-bar">
+      <input type="text" id="share-url" readonly />
+      <button class="btn ghost" id="copy-btn" style="padding: 9px 16px; font-size: 14px">Copiar link</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="owner-cta">
+      <b>¿Esta inmobiliaria es tuya? Conéctala a tu WhatsApp real, operada y certificada.</b>
+      <a class="btn" href="/#precios">Ver cómo →</a>
+    </div>
+  </div>
+
+  <div class="wrap" style="padding-bottom: 64px">
+    <div class="demo-grid">
+      <div class="chat-box" id="agent-chat">
+        <div class="chat-head">
+          <div><span class="dot"></span><b id="chat-title">Agente</b></div>
+          <span class="tag">demo</span>
+        </div>
+        <div class="chat-log"></div>
+        <div class="chips"></div>
+        <form class="chat-input">
+          <input type="text" maxlength="600" placeholder="Escríbele como en WhatsApp…" autocomplete="off" />
+          <button type="submit">Enviar</button>
+        </form>
+      </div>
+      <div class="demo-side">
+        <h3>Inventario</h3>
+        <ul class="inv-list" id="inventory"></ul>
+        <div class="lead-form">
+          <h4>Quiero que me contacten</h4>
+          <div class="row">
+            <input type="text" id="lf-name" maxlength="80" placeholder="Tu nombre" />
+            <input type="text" id="lf-contact" maxlength="120" placeholder="WhatsApp o correo" />
+          </div>
+          <button class="btn" id="lf-send" style="font-size: 14px; padding: 10px 18px">Enviar</button>
+          <div class="ok-note" id="lf-ok"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <div class="legal">Agente de demostración creado en <a href="/">Visita</a>. La información la cargó quien creó este agente: verifícala siempre con la inmobiliaria. © 2026 UPSIDE.</div>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

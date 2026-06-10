@@ -1,0 +1,15 @@
+{
+  "name": "visita",
+  "version": "0.1.0",
+  "description": "Visita — plataforma de agentes AI inmobiliarios por UPSIDE. Crea el empleado digital de tu inmobiliaria, pruébalo en vivo y conéctalo a tu WhatsApp.",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "license": "MIT"
+}
