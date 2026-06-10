@@ -101,7 +101,7 @@
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
-      okEl.textContent = res.ok ? "Listo. Te contactamos hoy mismo." : data.error || "No se pudo enviar.";
+      okEl.textContent = res.ok ? "Listo. Te contactamos lo antes posible." : data.error || "No se pudo enviar.";
     } catch {
       okEl.textContent = "Sin conexión, intenta de nuevo.";
     }
@@ -182,7 +182,7 @@
     initChat(
       demoChat,
       slug,
-      "Hola, soy el asesor digital de Casa Valle. ¿Qué anda buscando: comprar, rentar, o algo para su empresa?"
+      "Hola, soy el asesor digital de Casa Valle. ¿Qué anda buscando: comprar, rentar o algo para su empresa?"
     );
   }
 

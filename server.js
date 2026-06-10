@@ -16,6 +16,13 @@ const LLM_MODEL = process.env.LLM_MODEL || "gemini-3.5-flash";
 const ADMIN_KEY = process.env.ADMIN_KEY || "";
 const COMMIT_SHA = process.env.COMMIT_SHA || null;
 const GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const LEAD_WEBHOOK_URL = process.env.LEAD_WEBHOOK_URL || ""; // relay opcional n8n/Telegram
+const MAX_AGENTS = Number(process.env.MAX_AGENTS || 5000);
+const MAX_LEADS = Number(process.env.MAX_LEADS || 20000);
+const DAILY_AGENT_CAP = Number(process.env.DAILY_AGENT_CAP || 200);
+const RESERVED_PREFIXES = ["casa-valle", "casavalle", "upside", "visita", "admin", "api", "soporte", "support"];
+const HONEST_LINE =
+  "Prefiero no darte un dato que no tengo confirmado. Para precios o detalles exactos lo verifica un asesor del equipo. ¿Te late que te contacten? Déjame tu nombre y WhatsApp.";
 
 // ── Storage (JSON file, atomic writes) ──────────────────────────────────
 let db = { agents: {}, leads: [], stats: { chatCallsTotal: 0 } };
@@ -115,19 +122,37 @@ setInterval(() => {
 }, 60_000).unref();
 
 let dailyChat = { day: "", count: 0 };
-function globalChatCapReached() {
+let dailyAgents = { day: "", count: 0 };
+function rollDay(obj) {
   const day = new Date().toISOString().slice(0, 10);
-  if (dailyChat.day !== day) dailyChat = { day, count: 0 };
+  if (obj.day !== day) {
+    obj.day = day;
+    obj.count = 0;
+  }
+}
+function chatCapReached() {
+  rollDay(dailyChat);
+  return dailyChat.count >= Number(process.env.DAILY_CHAT_CAP || 1500);
+}
+function bumpChat() {
+  rollDay(dailyChat);
   dailyChat.count++;
-  return dailyChat.count > Number(process.env.DAILY_CHAT_CAP || 1500);
+}
+function agentCapReached() {
+  rollDay(dailyAgents);
+  return dailyAgents.count >= DAILY_AGENT_CAP;
+}
+function bumpAgents() {
+  rollDay(dailyAgents);
+  dailyAgents.count++;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 function clientIp(req) {
-  return (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?")
-    .toString()
-    .split(",")[0]
-    .trim();
+  // 'trust proxy' está seteado (1 hop = Traefik de Easypanel), así que req.ip
+  // resuelve el IP real. NO usar el leftmost de X-Forwarded-For: lo controla
+  // el cliente y dejaría todos los rate limits por-IP evadibles con un header.
+  return (req.ip || req.socket.remoteAddress || "?").toString();
 }
 function slugify(s) {
   return s
@@ -140,6 +165,56 @@ function slugify(s) {
 }
 function clip(s, n) {
   return typeof s === "string" ? s.trim().slice(0, n) : "";
+}
+
+// db.agents es un objeto plano (JSON.parse / literal) → hereda de
+// Object.prototype. Buscar por slug sin guard deja que "__proto__",
+// "constructor", "toString", etc. devuelvan miembros heredados TRUTHY que
+// pasarían el check de 404 y luego crashearían en .properties. Resolvemos
+// solo claves propias.
+function getAgent(slug) {
+  const key = clip(slug, 60);
+  if (!key || !Object.prototype.hasOwnProperty.call(db.agents, key)) return null;
+  const a = db.agents[key];
+  if (!a || typeof a !== "object" || !Array.isArray(a.properties)) return null;
+  return a;
+}
+
+function digitsOnly(s) {
+  return ((s || "").toString().match(/\d/g) || []).join("");
+}
+
+// Defensa en profundidad sobre el grounding (el system prompt ya prohíbe
+// inventar). Captura montos de dinero con signo de pesos en la respuesta y
+// verifica que sus dígitos aparezcan en el inventario del agente. Si el
+// modelo produce un monto que no está fundamentado, lo tratamos como
+// alucinación. Umbral de 4+ dígitos para no tocar recámaras/baños/m².
+function enforceGrounding(reply, agent) {
+  const invDigits = agent.properties.map((p) => digitsOnly(`${p.precio} ${p.detalles}`)).join(" ");
+  const matches = reply.match(/\$\s?\d[\d.,]*/g) || [];
+  for (const m of matches) {
+    const d = digitsOnly(m);
+    if (d.length < 4) continue;
+    if (!invDigits.includes(d)) return null; // monto no fundamentado
+  }
+  return reply;
+}
+
+async function relayLead(lead) {
+  if (!LEAD_WEBHOOK_URL) return;
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 5000);
+    await fetch(LEAD_WEBHOOK_URL, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lead),
+    });
+    clearTimeout(t);
+  } catch (e) {
+    console.error("lead relay failed:", e.message);
+  }
 }
 
 function buildSystemPrompt(agent) {
@@ -216,6 +291,7 @@ async function callGemini(systemPrompt, messages) {
 
 // ── App ─────────────────────────────────────────────────────────────────
 const app = express();
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => {
@@ -236,6 +312,11 @@ app.post("/api/agents", (req, res) => {
   if (limited("agents:" + ip, 5, 24 * 3600_000)) {
     return res.status(429).json({ error: "Límite de agentes por hoy alcanzado. Escríbenos y te lo armamos nosotros." });
   }
+  // Caps globales (independientes de IP) para que el spoofing de IP no permita
+  // inflar la BD en memoria/disco sin límite.
+  if (agentCapReached() || Object.keys(db.agents).length >= MAX_AGENTS) {
+    return res.status(503).json({ error: "Estamos a tope de agentes nuevos por hoy. Escríbenos y te lo armamos nosotros." });
+  }
   const name = clip(req.body?.name, 60);
   const contact = clip(req.body?.contact, 120);
   const rawProps = Array.isArray(req.body?.properties) ? req.body.properties.slice(0, 6) : [];
@@ -252,7 +333,14 @@ app.post("/api/agents", (req, res) => {
     return res.status(400).json({ error: "Falta el nombre de la inmobiliaria o al menos una propiedad con título y precio." });
   }
   let slug = slugify(name) || "agente";
-  if (db.agents[slug]) slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
+  // Bloquear slugs lookalike (casa-valle-oficial, upside-*, etc.) para evitar
+  // páginas de phishing bajo el dominio del demo.
+  if (RESERVED_PREFIXES.some((p) => slug === p || slug.startsWith(p + "-"))) {
+    slug = `agente-${crypto.randomBytes(3).toString("hex")}`;
+  }
+  if (Object.prototype.hasOwnProperty.call(db.agents, slug)) {
+    slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
+  }
   db.agents[slug] = {
     slug,
     name,
@@ -261,46 +349,58 @@ app.post("/api/agents", (req, res) => {
     createdAt: new Date().toISOString(),
     createdByIp: ip,
   };
+  bumpAgents();
   saveDb();
   console.log(`agent created: ${slug} (${properties.length} props)`);
   res.json({ slug });
 });
 
 app.get("/api/agents/:slug", (req, res) => {
-  const a = db.agents[req.params.slug];
+  const a = getAgent(req.params.slug);
   if (!a) return res.status(404).json({ error: "No existe ese agente." });
   res.json({ slug: a.slug, name: a.name, properties: a.properties, seeded: !!a.seeded });
 });
 
 // Chat con el agente
 app.post("/api/chat", async (req, res) => {
-  const ip = clientIp(req);
-  if (limited("chat:" + ip, 40, 3600_000)) {
-    return res.status(429).json({ error: "Muchos mensajes muy rápido. Dale un respiro al agente y vuelve en un rato." });
-  }
-  if (globalChatCapReached()) {
-    return res.status(503).json({ error: "El demo alcanzó su límite diario. Vuelve mañana o escríbenos." });
-  }
-  const a = db.agents[clip(req.params.slug || req.body?.slug, 60)];
-  if (!a) return res.status(404).json({ error: "No existe ese agente." });
-  if (!GEMINI_KEY) return res.status(503).json({ error: "El modelo no está configurado todavía." });
+  try {
+    const ip = clientIp(req);
+    if (limited("chat:" + ip, 40, 3600_000)) {
+      return res.status(429).json({ error: "Muchos mensajes muy rápido. Dale un respiro al agente y vuelve en un rato." });
+    }
+    const a = getAgent(req.params.slug || req.body?.slug);
+    if (!a) return res.status(404).json({ error: "No existe ese agente." });
+    if (!GEMINI_KEY) return res.status(503).json({ error: "El modelo no está configurado todavía." });
+    // Cap global DESPUÉS de validar agente + key, para que requests basura
+    // (slug inexistente) no quemen el presupuesto diario del demo.
+    if (chatCapReached()) {
+      return res.status(503).json({ error: "El demo alcanzó su límite diario. Vuelve mañana o escríbenos." });
+    }
 
-  const raw = Array.isArray(req.body?.messages) ? req.body.messages.slice(-16) : [];
-  const messages = raw
-    .map((m) => ({
-      role: m?.role === "assistant" ? "assistant" : "user",
-      content: clip(m?.content, 600),
-    }))
-    .filter((m) => m.content);
-  if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
-    return res.status(400).json({ error: "Manda al menos un mensaje." });
-  }
+    const raw = Array.isArray(req.body?.messages) ? req.body.messages.slice(-16) : [];
+    const messages = raw
+      .map((m) => ({
+        role: m?.role === "assistant" ? "assistant" : "user",
+        content: clip(m?.content, 600),
+      }))
+      .filter((m) => m.content);
+    if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
+      return res.status(400).json({ error: "Manda al menos un mensaje." });
+    }
 
-  const reply = await callGemini(buildSystemPrompt(a), messages);
-  if (!reply) return res.status(502).json({ error: "El agente se trabó. Intenta de nuevo." });
-  db.stats.chatCallsTotal++;
-  saveDb();
-  res.json({ reply });
+    const rawReply = await callGemini(buildSystemPrompt(a), messages);
+    if (!rawReply) return res.status(502).json({ error: "El agente se trabó. Intenta de nuevo." });
+    const grounded = enforceGrounding(rawReply, a);
+    if (grounded === null) console.warn(`grounding gate fired for ${a.slug}`);
+    const reply = grounded === null ? HONEST_LINE : grounded;
+    bumpChat();
+    db.stats.chatCallsTotal++;
+    saveDb();
+    res.json({ reply });
+  } catch (e) {
+    console.error("chat handler error:", e.message);
+    res.status(500).json({ error: "Algo salió mal. Intenta de nuevo." });
+  }
 });
 
 // Lead / "quiero que me contacten" / inmobiliaria interesada en el plan operado
@@ -317,22 +417,38 @@ app.post("/api/leads", (req, res) => {
     ip,
   };
   if (!lead.name || !lead.contact) return res.status(400).json({ error: "Nombre y contacto son obligatorios." });
+  if (db.leads.length >= MAX_LEADS) db.leads.shift(); // cap duro: descarta el más viejo
   db.leads.push(lead);
   saveDb();
   console.log(`lead: [${lead.type}] ${lead.name} (${lead.slug || "landing"})`);
+  relayLead(lead); // notificación en tiempo real si LEAD_WEBHOOK_URL está seteada
   res.json({ ok: true });
 });
 
 // Admin (solo Leon, via ADMIN_KEY)
+function adminOk(req) {
+  if (!ADMIN_KEY) return false;
+  const given = (req.get("x-admin-key") || req.query.key || "").toString();
+  const a = Buffer.from(given);
+  const b = Buffer.from(ADMIN_KEY);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 app.get("/api/admin/dump", (req, res) => {
-  if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(403).json({ error: "no" });
-  res.json({ leads: db.leads, agents: Object.values(db.agents).map(({ createdByIp, ...a }) => a), stats: db.stats, dailyChat });
+  const ip = clientIp(req);
+  if (limited("admin:" + ip, 10, 3600_000)) return res.status(429).json({ error: "slow down" });
+  if (!adminOk(req)) return res.status(403).json({ error: "no" });
+  res.json({ leads: db.leads, agents: Object.values(db.agents).map(({ createdByIp, ...a }) => a), stats: db.stats, dailyChat, dailyAgents });
 });
 
 // Página de agente (client-side fetch por slug)
 app.get("/a/:slug", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "agent.html"));
 });
+
+// Fail-soft: nunca dejar que un rechazo no capturado tumbe el proceso en vivo.
+process.on("unhandledRejection", (e) => console.error("unhandledRejection:", e));
+process.on("uncaughtException", (e) => console.error("uncaughtException:", e));
 
 loadDb();
 seed();
